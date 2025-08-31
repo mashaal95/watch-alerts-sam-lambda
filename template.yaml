@@ -1,0 +1,92 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Daily Google Images alert via Programmable Search -> SMTP Email
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: S3 bucket name to store cache JSON
+  ScheduleExpression:
+    Type: String
+    Description: EventBridge schedule (UTC)
+    Default: cron(0 22 * * ? *)
+  SecretsArn:
+    Type: String
+    Description: ARN of Secrets Manager secret containing GOOGLE_API_KEY and GOOGLE_CX
+  RegionParam:
+    Type: String
+    Description: AWS Region for clients (usually same as stack)
+    Default: ap-southeast-4
+  SMTPPassParam:
+    Type: String
+    Description: SMTP password parameter
+    Default: ap-southeast-2
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: python3.11
+    MemorySize: 256
+    Handler: lambda_function.lambda_handler
+    CodeUri: src/
+    Tracing: Active
+    Environment:
+     Variables:
+        SERVICES_REGION: !Ref RegionParam
+        S3_BUCKET: !Ref CacheBucket
+        S3_KEY: image_alert_cache.json
+        SECRETS_ARN: !Ref SecretsArn
+        SMTP_PASS: !Ref SMTPPassParam
+
+Resources:
+  CacheBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      VersioningConfiguration:
+        Status: Suspended
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+
+  ImageAlertFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Runs daily Google Image search and emails new results
+      Policies:
+        - CloudWatchLogsFullAccess
+        - Version: '2012-10-17'
+          Statement:
+            - Sid: AllowS3ReadWriteCache
+              Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+              Resource:
+                - !Sub '${CacheBucket.Arn}/image_alert_cache.json'
+            - Sid: AllowSecretsRead
+              Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref SecretsArn
+            - Sid: AllowSesSend
+              Effect: Allow
+              Action: ses:SendEmail
+              Resource: "*"
+      Events:
+        DailySchedule:
+          Type: Schedule
+          Properties:
+            Schedule: !Ref ScheduleExpression
+            Name: ImageAlertDailySchedule
+            Description: Trigger the alert once per day
+            Enabled: true
+
+Outputs:
+  FunctionName:
+    Value: !Ref ImageAlertFunction
+  Bucket:
+    Value: !Ref CacheBucket
+  Schedule:
+    Value: !Ref ScheduleExpression
+  CacheBucketName:
+    Value: !Ref CacheBucket
+
