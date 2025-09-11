@@ -14,7 +14,7 @@ S3_KEY = os.getenv("S3_KEY")
 SECRETS_ARN = os.getenv("SECRETS_ARN")
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.purelymail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
-DATE_RESTRICT_DAYS = 10
+DATE_RESTRICT_DAYS = 40
 SMTP_USER = "mashaal.ahmed@sofmore.com.au"
 SMTP_PASS = os.getenv("SMTP_PASS")
 EMAIL_TO = "pepsparks@gmail.com"
@@ -26,6 +26,7 @@ QUERIES = [
     '"king seiko vanac" (5626-7250 OR "5626 7250")',
     '"KS" (5626-7250 OR "5626 7250")',
     '"Breitling A47330"'
+    '"Seiko Advan" (7039-7020 OR "7039 7020")'
 ]
 NUM_PER_QUERY = 10   # API returns up to 10 per call
 SAFE_SEARCH = "off"  # 'off'|'medium'|'high'
